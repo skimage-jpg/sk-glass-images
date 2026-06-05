@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Image Slider</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    #app { width:100%; max-width:960px; padding:10px; }
+
+    /* ── Loader ── */
+    #loader {
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      height:300px;
+      gap:16px;
+      color:rgba(255,255,255,0.6);
+      font-family:sans-serif;
+      font-size:14px;
+    }
+    .spinner {
+      width:36px; height:36px;
+      border:3px solid rgba(255,255,255,0.15);
+      border-top-color:#fff;
+      border-radius:50%;
+      animation:spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* ── Error ── */
+    #error-box {
+      display:none;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      height:300px;
+      gap:12px;
+      color:rgba(255,80,80,0.9);
+      font-family:sans-serif;
+      font-size:14px;
+      text-align:center;
+      padding:20px;
+    }
+
+    /* ── Slider ── */
+    #slider-wrap { display:none; }
+
+    .slider-box {
+      position:relative;
+      width:100%;
+      aspect-ratio:16/9;
+      overflow:hidden;
+      border-radius:14px;
+      background:#111;
+    }
+
+    .track {
+      display:flex;
+      height:100%;
+      transition:transform 0.75s cubic-bezier(0.77,0,0.175,1);
+    }
+
+    .slide {
+      min-width:100%;
+      height:100%;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .slide img {
+      width:100%; height:100%;
+      object-fit:cover;
+      display:block;
+      transition:transform 9s ease;
+    }
+
+    .slide.active img { transform:scale(1.05); }
+
+    .slide::after {
+      content:'';
+      position:absolute; inset:0;
+      background:linear-gradient(to bottom, transparent 55%, rgba(0,0,0,0.55) 100%);
+      pointer-events:none;
+    }
+
+    /* caption */
+    .cap {
+      position:absolute; bottom:18px; left:22px;
+      color:#fff; z-index:5;
+      font-family: Georgia, serif;
+      text-shadow:0 2px 8px rgba(0,0,0,0.7);
+      opacity:0; transform:translateY(10px);
+      transition:opacity 0.5s 0.3s, transform 0.5s 0.3s;
+    }
+    .slide.active .cap { opacity:1; transform:translateY(0); }
+    .cap span { font-size:0.9rem; letter-spacing:0.04em; }
+
+    /* nav buttons */
+    .nav {
+      position:absolute; top:50%; transform:translateY(-50%);
+      background:rgba(255,255,255,0.12);
+      border:1px solid rgba(255,255,255,0.2);
+      color:#fff; width:44px; height:44px;
+      border-radius:50%; font-size:1.1rem;
+      cursor:pointer; z-index:10;
+      display:flex; align-items:center; justify-content:center;
+      backdrop-filter:blur(8px);
+      transition:background 0.2s, transform 0.2s;
+      user-select:none;
+    }
+    .nav:hover { background:rgba(255,255,255,0.28); transform:translateY(-50%) scale(1.1); }
+    #prev { left:12px; }
+    #next { right:12px; }
+
+    /* counter */
+    #counter {
+      position:absolute; top:12px; right:14px;
+      color:rgba(255,255,255,0.8); font-size:12px;
+      font-family:sans-serif; letter-spacing:0.1em;
+      background:rgba(0,0,0,0.4); padding:3px 9px;
+      border-radius:20px; backdrop-filter:blur(6px);
+      z-index:10;
+    }
+
+    /* progress */
+    #progress {
+      position:absolute; bottom:0; left:0;
+      height:3px; width:0%; z-index:10;
+      background:rgba(255,255,255,0.85);
+      border-radius:0 0 14px 14px;
+    }
+
+    /* dots */
+    #dots {
+      display:flex; justify-content:center;
+      gap:7px; margin-top:14px; flex-wrap:wrap;
+    }
+    .dot {
+      width:7px; height:7px; border-radius:50%;
+      background:rgba(255,255,255,0.25);
+      border:none; cursor:pointer; padding:0;
+      transition:background 0.3s, transform 0.3s;
+    }
+    .dot.on { background:#fff; transform:scale(1.4); }
+
+    /* image count info */
+    #img-count {
+      text-align:center; margin-top:10px;
+      color:rgba(255,255,255,0.4); font-size:11px;
+      font-family:sans-serif;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="loader">
+    <div class="spinner"></div>
+    <span>GitHub se images load ho rahi hain...</span>
+  </div>
+
+  <div id="error-box">
+    <div style="font-size:28px">⚠️</div>
+    <div id="error-msg">Images load nahi hui.</div>
+    <div style="color:rgba(255,255,255,0.4);font-size:12px;margin-top:4px">
+      Repo public hona chahiye aur usme images honi chahiye.
+    </div>
+  </div>
+
+  <div id="slider-wrap">
+    <div class="slider-box">
+      <div class="track" id="track"></div>
+      <button class="nav" id="prev">&#8592;</button>
+      <button class="nav" id="next">&#8594;</button>
+      <div id="counter">0 / 0</div>
+      <div id="progress"></div>
+    </div>
+    <div id="dots"></div>
+    <div id="img-count"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+//  CONFIG — sirf yahan badlein agar zaroori ho
+// ════════════════════════════════════════════
+const GITHUB_USER   = 'skimage-jpg';
+const GITHUB_REPO   = 'sk-glass-images';
+const GITHUB_BRANCH = 'main';          // ya 'master'
+const FOLDER_PATH   = '';              // root folder; subfolder ke liye: 'images'
+const AUTO_MS       = 8000;            // auto-play speed (ms)
+// ════════════════════════════════════════════
+
+const IMG_EXT = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
+
+async function fetchImages() {
+  const path = FOLDER_PATH ? `/${FOLDER_PATH}` : '';
+  const url  = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents${path}?ref=${GITHUB_BRANCH}`;
+  const res  = await fetch(url, { headers:{ 'Accept':'application/vnd.github.v3+json' } });
+  if (!res.ok) throw new Error(`GitHub API: ${res.status} ${res.statusText}`);
+  const files = await res.json();
+  return files
+    .filter(f => f.type === 'file' && IMG_EXT.test(f.name))
+    .map(f => ({
+      url: `https://raw.githubusercontent.com/${GITHUB_USER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${f.path}`,
+      name: f.name.replace(/\.[^.]+$/, '').replace(/[-_]/g,' ')
+    }));
+}
+
+// ── Slider state ──
+let images = [], cur = 0, timer = null;
+
+const track    = document.getElementById('track');
+const dotsEl   = document.getElementById('dots');
+const counterEl= document.getElementById('counter');
+const progressEl=document.getElementById('progress');
+const loaderEl = document.getElementById('loader');
+const errorEl  = document.getElementById('error-box');
+const errorMsg = document.getElementById('error-msg');
+const wrapEl   = document.getElementById('slider-wrap');
+const imgCount = document.getElementById('img-count');
+
+function buildSlider(imgs) {
+  imgs.forEach((img, i) => {
+    // slide
+    const slide = document.createElement('div');
+    slide.className = 'slide' + (i===0?' active':'');
+    slide.innerHTML = `<img src="${img.url}" alt="${img.name}" loading="${i===0?'eager':'lazy'}">
+                       <div class="cap"><span>${img.name}</span></div>`;
+    track.appendChild(slide);
+
+    // dot
+    const d = document.createElement('button');
+    d.className = 'dot' + (i===0?' on':'');
+    d.setAttribute('aria-label','Slide '+(i+1));
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  });
+
+  counterEl.textContent = `1 / ${imgs.length}`;
+  imgCount.textContent  = `${imgs.length} images loaded from GitHub`;
+}
+
+function updateUI() {
+  document.querySelectorAll('.slide').forEach((s,i)=> s.classList.toggle('active', i===cur));
+  document.querySelectorAll('.dot').forEach((d,i)  => d.classList.toggle('on', i===cur));
+  counterEl.textContent = `${cur+1} / ${images.length}`;
+  track.style.transform = `translateX(-${cur*100}%)`;
+}
+
+function resetProgress() {
+  progressEl.style.transition = 'none';
+  progressEl.style.width = '0%';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    progressEl.style.transition = `width ${AUTO_MS}ms linear`;
+    progressEl.style.width = '100%';
+  }));
+}
+
+function startAuto() {
+  resetProgress();
+  timer = setInterval(() => {
+    if (cur < images.length - 1) goTo(cur + 1);
+    else clearInterval(timer); // last slide pe ruk jao
+  }, AUTO_MS);
+}
+
+function goTo(idx) {
+  if (idx < 0 || idx >= images.length) return;
+  cur = idx;
+  updateUI();
+  clearInterval(timer);
+  resetProgress();
+  if (cur < images.length - 1) startAuto();
+  else {
+    // last slide — progress bar rok do
+    progressEl.style.transition = 'none';
+    progressEl.style.width = '0%';
+  }
+}
+
+document.getElementById('prev').onclick = () => goTo(cur - 1);
+document.getElementById('next').onclick = () => goTo(cur + 1);
+document.addEventListener('keydown', e => {
+  if (e.key==='ArrowLeft')  goTo(cur-1);
+  if (e.key==='ArrowRight') goTo(cur+1);
+});
+
+// ── Boot ──
+(async () => {
+  try {
+    images = await fetchImages();
+    if (!images.length) throw new Error('Is folder mein koi image file nahi mili.');
+    buildSlider(images);
+    loaderEl.style.display = 'none';
+    wrapEl.style.display   = 'block';
+    startAuto();
+  } catch(err) {
+    loaderEl.style.display = 'none';
+    errorMsg.textContent   = err.message;
+    errorEl.style.display  = 'flex';
+  }
+})();
+</script>
+</body>
+</html>
